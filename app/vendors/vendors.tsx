@@ -1,11 +1,17 @@
 import { SelectVendor, vendorsTable } from "@/db/schema";
 import { db } from "@/db/connection";
-import { MapPin, User } from "lucide-react";
+import { eq } from "drizzle-orm";
+import { MapPin, User, Users } from "lucide-react";
 import { FloorMapButton } from "./floor-map-button";
 
-// Function to fetch vendors
+const SHOW_YEAR = 2026;
+
+// Function to fetch this year's vendors
 const getVendors = async () => {
-    return db.select().from(vendorsTable);
+    return db
+        .select()
+        .from(vendorsTable)
+        .where(eq(vendorsTable.year, SHOW_YEAR));
 };
 
 // Function to determine the location based on the vendor location
@@ -19,6 +25,39 @@ const getLocation = (locationString: string) => {
     }
     return "Unknown";
 };
+
+// Split "A/B" names into separate people. "Jim/Linda" + "Smith" means two
+// people who share a last name; "Jim/Linda" + "Smith/Jones" pairs each first
+// name with the last name in the same position.
+const getOwners = (vendor: SelectVendor) => {
+    const split = (name: string | null) =>
+        (name ?? "")
+            .split("/")
+            .map((part) => part.trim())
+            .filter(Boolean);
+    const firstNames = split(vendor.first_name);
+    const lastNames = split(vendor.last_name);
+    if (firstNames.length === 0) {
+        return lastNames.length ? [lastNames.join(" ")] : [];
+    }
+    return firstNames.map((first, i) => {
+        // Fall back to the final last name when there are fewer of them.
+        const last = lastNames[Math.min(i, lastNames.length - 1)];
+        return last ? `${first} ${last}` : first;
+    });
+};
+
+// Each person's name stays on one line; wrapping only happens between people.
+const OwnerNames = ({ owners }: { owners: string[] }) =>
+    owners.map((owner, i) => (
+        <span key={i}>
+            <span className="whitespace-nowrap">
+                {owner}
+                {i < owners.length - 1 && " &"}
+            </span>
+            {i < owners.length - 1 && " "}
+        </span>
+    ));
 
 const toAnchor = (location: string) => location.toLowerCase().replace(" ", "-");
 
@@ -78,26 +117,33 @@ export async function Vendors() {
                     </div>
 
                     <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        {locationsToVendors[location].map((vendor) => (
-                            <li
-                                key={vendor.id}
-                                className="flex flex-col justify-between gap-6 rounded-2xl border bg-card p-6 shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/5"
-                            >
-                                <span className="text-xl leading-snug font-semibold">
-                                    {vendor.vendor_name ||
-                                        `${vendor.first_name} ${vendor.last_name}`}
-                                </span>
-                                <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
-                                    <span className="flex items-center gap-1.5">
-                                        <User className="h-4 w-4" />
-                                        {vendor.first_name} {vendor.last_name}
+                        {locationsToVendors[location].map((vendor) => {
+                            const owners = getOwners(vendor);
+                            const OwnerIcon = owners.length > 1 ? Users : User;
+                            return (
+                                <li
+                                    key={vendor.id}
+                                    className="flex flex-col justify-between gap-6 rounded-2xl border bg-card p-6 shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/5"
+                                >
+                                    <span className="text-xl leading-snug font-semibold">
+                                        {vendor.vendor_name || (
+                                            <OwnerNames owners={owners} />
+                                        )}
                                     </span>
-                                    <span className="rounded-full bg-secondary px-2.5 py-0.5 font-mono text-xs font-semibold text-foreground">
-                                        {vendor.location}
-                                    </span>
-                                </div>
-                            </li>
-                        ))}
+                                    <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
+                                        <span className="flex min-w-0 items-start gap-1.5">
+                                            <OwnerIcon className="mt-0.5 h-4 w-4 shrink-0" />
+                                            <span>
+                                                <OwnerNames owners={owners} />
+                                            </span>
+                                        </span>
+                                        <span className="shrink-0 rounded-full bg-secondary px-2.5 py-0.5 font-mono text-xs font-semibold whitespace-nowrap text-foreground">
+                                            {vendor.location}
+                                        </span>
+                                    </div>
+                                </li>
+                            );
+                        })}
                     </ul>
                 </section>
             ))}
