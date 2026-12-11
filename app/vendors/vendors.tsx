@@ -59,7 +59,13 @@ const OwnerNames = ({ owners }: { owners: string[] }) =>
         </span>
     ));
 
-const toAnchor = (location: string) => location.toLowerCase().replace(" ", "-");
+const ROOM_ORDER = ["Gym", "Large Cafe", "Small Cafe"];
+const roomRank = (location: string) => {
+    const index = ROOM_ORDER.indexOf(location);
+    return index === -1 ? ROOM_ORDER.length : index;
+};
+
+const toAnchor =(location: string) => location.toLowerCase().replace(" ", "-");
 
 export async function Vendors() {
     // Fetch vendors directly here in the server component
@@ -73,7 +79,18 @@ export async function Vendors() {
         }
         locationsToVendors[location].push(vendor);
     });
-    const locations = Object.keys(locationsToVendors).reverse();
+
+    // Natural sort within each room so "G-9" < "G-10,11" < "G-12".
+    Object.values(locationsToVendors).forEach((roomVendors) =>
+        roomVendors.sort((a, b) =>
+            a.location.localeCompare(b.location, undefined, { numeric: true }),
+        ),
+    );
+
+    // Fixed room order; anything unexpected (e.g. "Unknown") goes last.
+    const locations = Object.keys(locationsToVendors).sort(
+        (a, b) => roomRank(a) - roomRank(b),
+    );
 
     return (
         <>
