@@ -14,7 +14,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 const stats = [
-    { value: "100+", label: "Local vendors" },
+    { value: "90+", label: "Local vendors" },
     { value: "3", label: "Shopping halls" },
     { value: "6 hrs", label: "Of shopping" },
 ];
@@ -98,9 +98,9 @@ export default function Home() {
                                 </span>
                             </p>
                             <p className="mt-2 text-white/80">
-                                Thank you to everyone who applied! You may
-                                still send in an application to be placed on
-                                our waitlist.
+                                Thank you to everyone who applied! You may still
+                                send in an application to be placed on our
+                                waitlist.
                             </p>
                             <Button
                                 asChild
